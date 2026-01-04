@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2026麻將統計助手</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f5f5f5;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+        }
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: #991b1b;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            color: #fcd34d;
+            transition: opacity 0.5s ease;
+        }
+        .loading-overlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="pb-10">
+
+    <div id="loading" class="loading-overlay">
+        <div class="text-6xl mb-4 animate-bounce">🀄</div>
+        <p class="text-xl font-bold tracking-widest">正在載入發財金...</p>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-red-700 text-amber-200 p-6 rounded-b-[2rem] shadow-xl text-center relative overflow-hidden">
+        <div class="absolute top-[-10px] left-[-10px] text-7xl opacity-10 rotate-12">🀅</div>
+        <div class="absolute bottom-[-10px] right-[-10px] text-7xl opacity-10 -rotate-12">🀄</div>
+        <h1 class="text-2xl font-black">2026 麻將統計助手</h1>
+        <p class="text-xs mt-1 text-red-100 opacity-80">祝您把把自摸，場場大贏</p>
+    </header>
+
+    <main class="max-w-md mx-auto px-4 mt-6 space-y-6">
+        
+        <!-- Stats Summary -->
+        <div class="grid grid-cols-2 gap-3">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border-l-4 border-amber-500">
+                <p class="text-[10px] text-gray-500 font-bold">年度總結</p>
+                <p id="yearly-total" class="text-xl font-black">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border-l-4 border-red-500">
+                <p id="monthly-label" class="text-[10px] text-gray-500 font-bold">1月盈虧</p>
+                <p id="monthly-net" class="text-xl font-black">0</p>
+            </div>
+        </div>
+
+        <div class="bg-red-50 p-4 rounded-2xl border border-red-100 flex justify-around text-center">
+            <div>
+                <p class="text-[10px] text-gray-400 font-bold">本月贏錢</p>
+                <p id="monthly-win" class="text-lg font-bold text-green-600">+0</p>
+            </div>
+            <div class="w-px bg-red-200 h-10"></div>
+            <div>
+                <p class="text-[10px] text-gray-400 font-bold">本月輸錢</p>
+                <p id="monthly-loss" class="text-lg font-bold text-red-600">-0</p>
+            </div>
+        </div>
+
+        <!-- Calendar -->
+        <section class="bg-white rounded-3xl shadow-md p-4 border border-amber-100">
+            <div class="flex items-center justify-between mb-4">
+                <button onclick="changeMonth(-1)" class="p-2 text-red-700 font-bold">◀</button>
+                <h2 id="calendar-title" class="text-lg font-bold text-gray-800">2026年 1月</h2>
+                <button onclick="changeMonth(1)" class="p-2 text-red-700 font-bold">▶</button>
+            </div>
+            <div class="calendar-grid text-center mb-2">
+                <div class="text-[10px] font-bold text-gray-400">日</div>
+                <div class="text-[10px] font-bold text-gray-400">一</div>
+                <div class="text-[10px] font-bold text-gray-400">二</div>
+                <div class="text-[10px] font-bold text-gray-400">三</div>
+                <div class="text-[10px] font-bold text-gray-400">四</div>
+                <div class="text-[10px] font-bold text-gray-400">五</div>
+                <div class="text-[10px] font-bold text-gray-400">六</div>
+            </div>
+            <div id="calendar-days" class="calendar-grid gap-1"></div>
+        </section>
+
+        <!-- Input Panel -->
+        <section class="bg-white rounded-3xl shadow-xl p-6 border-t-8 border-red-700">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="selected-date-text" class="text-base font-black text-gray-800">選擇日期</h3>
+                <button id="delete-btn" onclick="deleteRecord()" class="hidden text-red-400 text-sm font-bold">刪除記錄</button>
+            </div>
+
+            <div id="record-form">
+                <div class="flex flex-wrap gap-2 mb-4">
+                    <button onclick="setStakes('200/50')" class="stake-btn px-3 py-1.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">200/50</button>
+                    <button onclick="setStakes('300/100')" class="stake-btn px-3 py-1.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500">300/100</button>
+                    <button onclick="setStakes('500/100')" class="stake-btn px-3 py-1.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500">500/100</button>
+                    <button onclick="setStakes('600/100')" class="stake-btn px-3 py-1.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500">600/100</button>
+                    <button onclick="setStakes('1000/100')" class="stake-btn px-3 py-1.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500">1000/100</button>
+                </div>
+
+                <div class="relative mb-4">
+                    <input id="amount-input" type="number" inputmode="numeric" placeholder="輸入金額..." class="w-full bg-gray-50 border-2 border-gray-100 rounded-2xl py-4 px-6 text-2xl font-bold focus:border-amber-400 focus:outline-none">
+                    <span class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-300 font-bold">元</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <button onclick="saveRecord(true)" class="bg-green-600 text-white py-4 rounded-2xl font-black shadow-lg">贏錢</button>
+                    <button onclick="saveRecord(false)" class="bg-red-600 text-white py-4 rounded-2xl font-black shadow-lg">輸錢</button>
+                </div>
+            </div>
+
+            <div id="record-view" class="hidden bg-gray-50 p-6 rounded-2xl text-center space-y-2 border border-dashed border-gray-200">
+                <p id="view-stakes" class="text-xs text-gray-500 font-bold">今日戰果</p>
+                <p id="view-amount" class="text-4xl font-black">0</p>
+                <p id="view-lucky" class="text-xl pt-2">💰 大吉大利</p>
+            </div>
+        </section>
+
+        <footer class="text-center text-gray-400 text-[10px] py-4">
+            <p>資料儲存於本機裝置</p>
+        </footer>
+    </main>
+
+    <script>
+        // 本地儲存邏輯
+        let records = JSON.parse(localStorage.getItem('mahjong_records_2026') || '{}');
+        let viewDate = new Date(2026, 0, 1);
+        let selectedDate = new Date();
+        if (selectedDate.getFullYear() !== 2026) selectedDate = new Date(2026, 0, 1);
+        let currentStakes = '200/50';
+
+        function formatDate(date) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        }
+
+        window.changeMonth = (delta) => {
+            viewDate.setMonth(viewDate.getMonth() + delta);
+            renderAll();
+        };
+
+        window.setStakes = (s) => {
+            currentStakes = s;
+            document.querySelectorAll('.stake-btn').forEach(btn => {
+                if (btn.innerText === s) {
+                    btn.className = 'stake-btn px-3 py-1.5 rounded-full text-[10px] font-bold bg-amber-500 text-white shadow-md';
+                } else {
+                    btn.className = 'stake-btn px-3 py-1.5 rounded-full text-[10px] font-bold bg-gray-100 text-gray-500';
+                }
+            });
+        };
+
+        function renderAll() {
+            renderCalendar();
+            updateStats();
+            updateActionPanel();
+        }
+
+        function renderCalendar() {
+            const year = viewDate.getFullYear();
+            const month = viewDate.getMonth();
+            document.getElementById('calendar-title').innerText = `${year}年 ${month + 1}月`;
+            const container = document.getElementById('calendar-days');
+            container.innerHTML = '';
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            for (let i = 0; i < firstDay; i++) container.innerHTML += `<div></div>`;
+            for (let d = 1; d <= daysInMonth; d++) {
+                const date = new Date(year, month, d);
+                const key = formatDate(date);
+                const hasRecord = records[key];
+                const isSelected = formatDate(selectedDate) === key;
+                const btn = document.createElement('button');
+                btn.className = `relative h-11 w-full flex flex-col items-center justify-center rounded-xl ${isSelected ? 'bg-amber-500 text-white' : 'text-gray-800'}`;
+                btn.innerHTML = `<span class="text-xs font-bold">${d}</span>`;
+                if (hasRecord) btn.innerHTML += `<div class="w-1.5 h-1.5 rounded-full mt-0.5 ${hasRecord.amount >= 0 ? 'bg-green-500' : 'bg-red-500'}"></div>`;
+                btn.onclick = () => { selectedDate = date; renderAll(); };
+                container.appendChild(btn);
+            }
+        }
+
+        function updateStats() {
+            let yearly = 0, mWin = 0, mLoss = 0;
+            const currentM = viewDate.getMonth();
+            Object.entries(records).forEach(([key, data]) => {
+                const d = new Date(key);
+                yearly += data.amount;
+                if (d.getFullYear() === 2026 && d.getMonth() === currentM) {
+                    if (data.amount >= 0) mWin += data.amount; else mLoss += Math.abs(data.amount);
+                }
+            });
+            document.getElementById('yearly-total').innerText = (yearly >= 0 ? '+' : '') + yearly;
+            document.getElementById('yearly-total').className = `text-xl font-black ${yearly >= 0 ? 'text-green-600' : 'text-red-600'}`;
+            document.getElementById('monthly-label').innerText = `${currentM + 1}月盈虧`;
+            document.getElementById('monthly-net').innerText = (mWin - mLoss >= 0 ? '+' : '') + (mWin - mLoss);
+            document.getElementById('monthly-net').className = `text-xl font-black ${mWin - mLoss >= 0 ? 'text-green-600' : 'text-red-600'}`;
+            document.getElementById('monthly-win').innerText = `+${mWin}`;
+            document.getElementById('monthly-loss').innerText = `-${mLoss}`;
+        }
+
+        function updateActionPanel() {
+            const key = formatDate(selectedDate), record = records[key];
+            document.getElementById('selected-date-text').innerText = key;
+            if (record) {
+                document.getElementById('record-form').classList.add('hidden');
+                document.getElementById('record-view').classList.remove('hidden');
+                document.getElementById('delete-btn').classList.remove('hidden');
+                document.getElementById('view-stakes').innerText = `戰果 (${record.stakes})`;
+                document.getElementById('view-amount').innerText = (record.amount >= 0 ? '+' : '') + record.amount;
+                document.getElementById('view-amount').className = `text-4xl font-black ${record.amount >= 0 ? 'text-green-600' : 'text-red-600'}`;
+                document.getElementById('view-lucky').innerText = record.amount >= 0 ? '💰 大吉大利' : '💸 財散人安樂';
+            } else {
+                document.getElementById('record-form').classList.remove('hidden');
+                document.getElementById('record-view').classList.add('hidden');
+                document.getElementById('delete-btn').classList.add('hidden');
+                document.getElementById('amount-input').value = '';
+            }
+        }
+
+        window.saveRecord = (isWin) => {
+            const val = parseInt(document.getElementById('amount-input').value);
+            if (!val) return;
+            records[formatDate(selectedDate)] = { stakes: currentStakes, amount: isWin ? val : -val };
+            localStorage.setItem('mahjong_records_2026', JSON.stringify(records));
+            renderAll();
+        };
+
+        window.deleteRecord = () => {
+            if (confirm("刪除這筆紀錄？")) {
+                delete records[formatDate(selectedDate)];
+                localStorage.setItem('mahjong_records_2026', JSON.stringify(records));
+                renderAll();
+            }
+        };
+
+        // 初始化
+        window.onload = () => {
+            renderAll();
+            setTimeout(() => document.getElementById('loading').classList.add('hidden'), 500);
+        };
+    </script>
+</body>
+</html>
+
